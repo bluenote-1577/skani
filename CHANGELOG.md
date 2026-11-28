@@ -1,3 +1,9 @@
+### Unreleased
+
+#### Minor
+
+* `triangle --sparse --diagonal -o FILE` wrote the diagonal more than once: again for every genome with a hit, and again at each intermediate write (every 5000 queries). Each genome now gets exactly one self row.
+
 ### v0.4.0 - 2026-10-10 (Breaking changes; new database / sketches and 2x faster)
 
 #### Major

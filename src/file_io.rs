@@ -561,7 +561,8 @@ pub fn write_sparse_matrix(
             write_header(&mut handle, id_str, est_ci, detailed_out);
         }
         //        write!(&mut handle,"Ref_file\tQuery_file\t{}\tAlign_fraction_ref\tAlign_fraction_query\t{}_95_percentile\t{}_5_percentile\tRef_name\tQuery_name\n", id_str, id_str, id_str).unwrap();
-        if diag{
+        // Intermediate writes from triangle append; the diagonal goes in once.
+        if diag && !append{
             for sketch in sketches.iter(){
                 write_ani_res_perfect(&mut handle, sketch, est_ci, detailed_out, short_header);
             }
@@ -590,16 +591,13 @@ pub fn write_sparse_matrix(
             write_header(&mut ani_file, id_str, est_ci, detailed_out);
         }
 
-        if diag{
+        if diag && !append{
             for sketch in sketches.iter(){
                 write_ani_res_perfect(&mut ani_file, sketch, est_ci, detailed_out, short_header);
             }
         }
 
         for i in anis.keys() {
-            if diag{
-                write_ani_res_perfect(&mut ani_file, &sketches[*i], est_ci, detailed_out, short_header);
-            }
             for (j, ani_res) in anis[i].iter() {
                 if !(anis[i][j].ani == -1. || anis[i][j].ani.is_nan()) {
                     write_ani_res(&mut ani_file, ani_res, est_ci, detailed_out, short_header);

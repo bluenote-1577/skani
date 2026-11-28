@@ -161,3 +161,14 @@ fn fast_show_degenerate_inputs(){
     assert!(results.len() == 0);
 
 }
+
+#[test]
+fn fast_test_sparse_diagonal_written_once(){
+    // `--sparse --diagonal -o` should give exactly one self row per genome.
+    std::fs::create_dir_all("./tests/results").unwrap();
+    let out = "./tests/results/sparse_diagonal.tsv";
+    run_skani(&["triangle", "--sparse", "--diagonal", "-o", out, "./test_files/e.coli-K12.fasta", "./test_files/e.coli-EC590.fasta", "./test_files/e.coli-o157.fasta"], false);
+    let text = std::fs::read_to_string(out).unwrap();
+    let self_rows = text.lines().skip(1).filter(|l| { let f: Vec<&str> = l.split('\t').collect(); f[0] == f[1] }).count();
+    assert_eq!(self_rows, 3);
+}
