@@ -161,3 +161,94 @@ fn fast_show_degenerate_inputs(){
     assert!(results.len() == 0);
 
 }
+
+#[test]
+fn test_dist_and_search_n_distinct_query_files_same_contig_name() {
+    use std::collections::HashSet;
+    use std::fs;
+
+    let tmp_dir = std::env::temp_dir().join(format!(
+        "skani_test_same_contig_name_{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&tmp_dir);
+    fs::create_dir_all(&tmp_dir).unwrap();
+
+    // Generate two distinct deterministic 50 kb sequences.
+    let make_seq = |mut state: u64, len: usize| -> String {
+        let bases = [b'A', b'C', b'G', b'T'];
+        let mut s = Vec::with_capacity(len);
+        for _ in 0..len {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            s.push(bases[((state >> 32) & 3) as usize]);
+        }
+        String::from_utf8(s).unwrap()
+    };
+    let seq1 = make_seq(101, 50_000);
+    let seq2 = make_seq(202, 50_000);
+
+    let r1 = tmp_dir.join("ref_1.fa");
+    let r2 = tmp_dir.join("ref_2.fa");
+    let q1 = tmp_dir.join("q1.fa");
+    let q2 = tmp_dir.join("q2.fa");
+    let multi_q = tmp_dir.join("multi_q.fa");
+    let db_dir = tmp_dir.join("db");
+
+    fs::write(&r1, format!(">ref_1\n{}\n", seq1)).unwrap();
+    fs::write(&r2, format!(">ref_2\n{}\n", seq2)).unwrap();
+    // Both distinct query files share the exact same first contig header ">contig_1".
+    fs::write(&q1, format!(">contig_1\n{}\n", seq1)).unwrap();
+    fs::write(&q2, format!(">contig_1\n{}\n", seq2)).unwrap();
+    // Single multi-contig query file with distinct contig names (for --qi).
+    fs::write(
+        &multi_q,
+        format!(">ctg_a\n{}\n>ctg_b\n{}\n", seq1, seq2),
+    )
+    .unwrap();
+
+    let r1_s = r1.to_str().unwrap();
+    let r2_s = r2.to_str().unwrap();
+    let q1_s = q1.to_str().unwrap();
+    let q2_s = q2.to_str().unwrap();
+    let multi_q_s = multi_q.to_str().unwrap();
+    let db_s = db_dir.to_str().unwrap();
+
+    // 1. skani dist -n 1: both q1.fa and q2.fa must be reported.
+    let dist_out = run_skani(&["dist", "-t", "1", "-n", "1", "-q", q1_s, q2_s, "-r", r1_s, r2_s], false);
+    let dist_res = get_result_from_out(&dist_out);
+    let dist_qfiles: HashSet<&str> = dist_res.iter().map(|r| r.query_file.as_str()).collect();
+    assert_eq!(
+        dist_res.len(),
+        2,
+        "dist -n 1 dropped a query file sharing contig name >contig_1:\n{}",
+        dist_out
+    );
+    assert!(dist_qfiles.contains(q1_s) && dist_qfiles.contains(q2_s));
+
+    // 2. skani search -n 1: both q1.fa and q2.fa must be reported.
+    let _ = run_skani(&["sketch", "-t", "1", r1_s, r2_s, "-o", db_s], false);
+    let search_out = run_skani(&["search", "-t", "1", "-n", "1", "-d", db_s, q1_s, q2_s], false);
+    let search_res = get_result_from_out(&search_out);
+    let search_qfiles: HashSet<&str> = search_res.iter().map(|r| r.query_file.as_str()).collect();
+    assert_eq!(
+        search_res.len(),
+        2,
+        "search -n 1 dropped a query file sharing contig name >contig_1:\n{}",
+        search_out
+    );
+    assert!(search_qfiles.contains(q1_s) && search_qfiles.contains(q2_s));
+
+    // 3. skani dist --qi -n 1: distinct contigs within the same file must still be reported separately.
+    let qi_out = run_skani(&["dist", "-t", "1", "-n", "1", "--qi", "-q", multi_q_s, "-r", r1_s, r2_s], false);
+    let qi_res = get_result_from_out(&qi_out);
+    assert_eq!(
+        qi_res.len(),
+        2,
+        "dist --qi -n 1 should keep distinct contigs within the same query file separate:\n{}",
+        qi_out
+    );
+
+    let _ = fs::remove_dir_all(&tmp_dir);
+}

@@ -633,11 +633,11 @@ pub fn write_query_ref_list(
             format!("{}", anis[i].ani)
         };
         let results = query_file_result_map
-            .entry(&anis[i].query_contig)
+            .entry((&anis[i].query_file, &anis[i].query_contig))
             .or_insert(vec![]);
         results.push(&anis[i]);
     }
-    let mut sorted_keys = query_file_result_map.keys().collect::<Vec<&&String>>();
+    let mut sorted_keys = query_file_result_map.keys().collect::<Vec<&(&String, &String)>>();
     sorted_keys.sort();
 
     if out_file.is_empty() {
