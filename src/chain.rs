@@ -1403,7 +1403,7 @@ fn get_nonoverlapping_chains(
             interval_tree_r.insert(r_interval, i);
             let mut cloned_int = int.clone();
             cloned_int.overlap = sum_overlaps_query;
-            good_non_overlap_intervals[int.chunk_id].push(int.clone());
+            good_non_overlap_intervals[int.chunk_id].push(cloned_int);
         }
     }
     trace!("Bases rescued by small overlapping orthologous threshold: {}", bases_added);
